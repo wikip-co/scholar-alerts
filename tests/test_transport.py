@@ -1,0 +1,74 @@
+from __future__ import annotations
+
+import base64
+from pathlib import Path
+from unittest.mock import patch
+
+from scholar_alerts.transport.eml import EmlMessageSource
+from scholar_alerts.transport.gws import (
+    GwsGmailSource,
+    extract_html_from_gmail_payload,
+)
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def _b64u(text: str) -> str:
+    return base64.urlsafe_b64encode(text.encode("utf-8")).decode("ascii").rstrip("=")
+
+
+def test_extract_html_from_nested_multipart_gmail_payload() -> None:
+    payload = {
+        "mimeType": "multipart/mixed",
+        "parts": [
+            {
+                "mimeType": "multipart/alternative",
+                "parts": [
+                    {"mimeType": "text/plain", "body": {"data": _b64u("plain text")}},
+                    {"mimeType": "text/html", "body": {"data": _b64u("<html><body><h3>Alert</h3></body></html>")}},
+                ],
+            }
+        ],
+    }
+    assert extract_html_from_gmail_payload(payload) == "<html><body><h3>Alert</h3></body></html>"
+
+
+def test_gws_source_paginates_and_skips_existing() -> None:
+    def fake_gws(gws_bin: str, args: list[str], *, timeout: float = 60.0):
+        action = args[3]
+        if action == "list":
+            if "page2" not in args[5]:
+                return {"messages": [{"id": "m1"}, {"id": "m2"}], "nextPageToken": "page2"}
+            return {"messages": [{"id": "m3"}]}
+        if action == "get":
+            msg_id = "m2" if '"m2"' in args[5] else "m3"
+            return {
+                "id": msg_id,
+                "threadId": f"t-{msg_id}",
+                "internalDate": "1796119200000",
+                "payload": {
+                    "headers": [
+                        {"name": "Subject", "value": f"Topic {msg_id} - new results"},
+                        {"name": "From", "value": "scholaralerts-noreply@google.com"},
+                    ],
+                    "mimeType": "text/html",
+                    "body": {"data": _b64u("<html><body></body></html>")},
+                },
+            }
+        raise AssertionError(f"Unexpected args: {args}")
+
+    source = GwsGmailSource(days_back=7)
+    with patch("scholar_alerts.transport.gws.run_gws_json", side_effect=fake_gws):
+        msgs = list(source.iter_messages(existing_ids={"m1"}, max_messages=10))
+
+    assert [m.message_id for m in msgs] == ["m2", "m3"]
+    assert msgs[0].subject == "Topic m2 - new results"
+
+
+def test_eml_message_source_reads_eml_fixture() -> None:
+    source = EmlMessageSource(FIXTURES / "sample_alert.eml")
+    msgs = list(source.iter_messages())
+    assert len(msgs) == 1
+    assert msgs[0].message_id == "curcumin-alert-001@google.com"
+    assert msgs[0].subject == "Curcumin - new results"
+    assert "PMC9988776" in msgs[0].html_body

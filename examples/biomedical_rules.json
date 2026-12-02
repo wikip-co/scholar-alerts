@@ -1,0 +1,59 @@
+{
+  "name": "biomedical-human-health",
+  "description": "Example scoring ruleset prioritizing human clinical/biomedical studies and penalizing livestock/agricultural studies.",
+  "selected_threshold": 6,
+  "rejected_threshold": -3,
+  "author_weights": {
+    "min_4": 2,
+    "min_2": 1,
+    "single": -2
+  },
+  "open_access_domains": [
+    "pmc.ncbi.nlm.nih.gov",
+    "pubmed.ncbi.nlm.nih.gov",
+    "frontiersin.org",
+    "mdpi.com",
+    "biomedcentral.com",
+    "plos.org",
+    "arxiv.org",
+    "biorxiv.org",
+    "medrxiv.org"
+  ],
+  "positive_terms": [
+    { "term": "randomized controlled trial", "weight": 4 },
+    { "term": "systematic review", "weight": 4 },
+    { "term": "meta-analysis", "weight": 4 },
+    { "term": "clinical trial", "weight": 3 },
+    { "term": "double-blind", "weight": 3 },
+    { "term": "placebo-controlled", "weight": 3 },
+    { "term": "human", "weight": 2 },
+    { "term": "patients", "weight": 2 },
+    { "term": "adults", "weight": 2 },
+    { "term": "cohort", "weight": 2 },
+    { "term": "biomarker", "weight": 1 },
+    { "term": "inflammation", "weight": 1 },
+    { "term": "oxidative stress", "weight": 1 },
+    { "term": "cardiovascular", "weight": 1 },
+    { "term": "metabolic", "weight": 1 },
+    { "term": "microbiota", "weight": 1 },
+    { "term": "neuroprotective", "weight": 1 }
+  ],
+  "negative_terms": [
+    { "term": "broiler", "weight": -5 },
+    { "term": "poultry", "weight": -5 },
+    { "term": "chickens", "weight": -4 },
+    { "term": "livestock", "weight": -4 },
+    { "term": "cattle", "weight": -4 },
+    { "term": "swine", "weight": -4 },
+    { "term": "piglets", "weight": -4 },
+    { "term": "aquaculture", "weight": -4 },
+    { "term": "tilapia", "weight": -4 },
+    { "term": "crop", "weight": -3 },
+    { "term": "soil", "weight": -3 },
+    { "term": "fertilizer", "weight": -3 },
+    { "term": "pet food", "weight": -4 },
+    { "term": "feed additive", "weight": -4 },
+    { "term": "postharvest", "weight": -3 },
+    { "term": "packaging film", "weight": -3 }
+  ]
+}

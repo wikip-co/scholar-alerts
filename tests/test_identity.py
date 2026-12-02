@@ -1,0 +1,36 @@
+from __future__ import annotations
+
+from scholar_alerts.identity import (
+    canonicalize_url,
+    compute_paper_key,
+    extract_host,
+    extract_pmid,
+    normalize_doi,
+)
+
+
+def test_canonicalize_url_strips_tracking_preserves_identity_params() -> None:
+    u1 = canonicalize_url("http://www.example.org/article?id=101&utm_source=scholar&fbclid=abc")
+    u2 = canonicalize_url("https://example.org/article?id=102&utm_medium=email")
+    u1_again = canonicalize_url("https://example.org/article/?id=101")
+
+    assert u1 == "https://example.org/article?id=101"
+    assert u2 == "https://example.org/article?id=102"
+    assert u1 == u1_again
+    assert u1 != u2
+
+
+def test_paper_key_priority_and_empty_ids() -> None:
+    k_doi = compute_paper_key(doi="https://doi.org/10.1000/XYZ", pmid="12345", canonical_url="https://a.org/1", title="A")
+    k_doi_same = compute_paper_key(doi="10.1000/xyz", canonical_url="https://b.org/2", title="B")
+    assert k_doi == k_doi_same
+
+    k_url1 = compute_paper_key(doi="", pmid="", canonical_url="https://a.org/p?id=1", title="T")
+    k_url2 = compute_paper_key(doi="", pmid="", canonical_url="https://a.org/p?id=2", title="T")
+    assert k_url1 != k_url2
+
+
+def test_normalize_helpers() -> None:
+    assert normalize_doi("doi: 10.1038/s41598-024-00001-1.") == "10.1038/s41598-024-00001-1"
+    assert extract_pmid("https://pubmed.ncbi.nlm.nih.gov/38912345/") == "38912345"
+    assert extract_host("https://www.FrontiersIn.org/articles/123") == "frontiersin.org"
