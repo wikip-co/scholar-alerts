@@ -37,6 +37,16 @@ def normalize_doi(raw: str | None) -> str:
     cleaned = unquote(raw.strip())
     cleaned = re.sub(r"^https?://(?:dx\.)?doi\.org/", "", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"^doi:\s*", "", cleaned, flags=re.IGNORECASE)
+    # OUP appends a numeric page ID after the DOI on article and PDF URLs.
+    # Numeric components can be legitimate in bare DOIs and on other hosts.
+    if re.match(r"^https?://academic\.oup\.com/", cleaned, re.IGNORECASE):
+        path = urlsplit(cleaned).path
+        oup = re.search(
+            r"/(?:advance-)?article(?:-abstract|-pdf)?/doi/(10\.1093/[^/]+/[^/]+)/[0-9]+(?:/[^/]+\.pdf)?/?$",
+            path, re.IGNORECASE,
+        )
+        if oup:
+            cleaned = oup.group(1)
     match = DOI_RE.search(cleaned)
     return match.group(1).rstrip(".,;)]}") if match else ""
 

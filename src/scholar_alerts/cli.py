@@ -94,6 +94,9 @@ def build_parser() -> argparse.ArgumentParser:
     proc_p.add_argument("--article-key", help="Article key.")
     proc_p.add_argument("--paper-key", help="Canonical paper key.")
 
+    repair = sub.add_parser("repair-oup", parents=[common], help="Preview Oxford DOI repair.")
+    repair.add_argument("--apply-with-backup", type=Path, help="Apply only unambiguous repairs after verified backup.")
+
     # stats
     sub.add_parser("stats", parents=[common], help="Show database statistics and health.")
 
@@ -139,6 +142,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
 
         store = AlertStore(db_path)
+
+        if args.command == "repair-oup":
+            from .repair import repair_oup
+            summary = repair_oup(store, args.apply_with_backup)
+            _emit_json({"ok": True, "result": summary}, compact=compact, stream=sys.stdout)
+            return 0
 
         if args.command == "sync":
             source = GwsGmailSource(

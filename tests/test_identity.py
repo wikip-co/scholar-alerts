@@ -34,3 +34,14 @@ def test_normalize_helpers() -> None:
     assert normalize_doi("doi: 10.1038/s41598-024-00001-1.") == "10.1038/s41598-024-00001-1"
     assert extract_pmid("https://pubmed.ncbi.nlm.nih.gov/38912345/") == "38912345"
     assert extract_host("https://www.FrontiersIn.org/articles/123") == "frontiersin.org"
+
+
+def test_oup_advance_article_page_id_is_not_part_of_doi() -> None:
+    doi = "10.1093/ced/llaf388"
+    raw = f"{doi}/8238406"
+    for kind in ("advance-article", "advance-article-abstract"):
+        assert normalize_doi(f"https://academic.oup.com/ced/{kind}/doi/{raw}?x=y") == doi
+    assert normalize_doi(f"https://academic.oup.com/ced/advance-article-pdf/doi/{raw}/llaf388.pdf") == doi
+    assert normalize_doi(raw) == raw
+    assert normalize_doi(f"https://doi.org/{raw}") == raw
+    assert normalize_doi("10.21203/rs.3.rs-6415061/v1") == "10.21203/rs.3.rs-6415061/v1"

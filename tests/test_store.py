@@ -54,6 +54,8 @@ def test_wal_store_ingest_preserves_manual_triage_and_marks_siblings(tmp_path: P
         html_body=html,
     )
     store.ingest_messages([msg2], rules=rules)
+    assert len(store.query_articles(status="invalid")) == 2
+    assert not store.query_articles(status="selected", open_access_only=True)
     updated_count = store.mark_processed(article_key=key)
     assert updated_count == 2
 
@@ -61,3 +63,25 @@ def test_wal_store_ingest_preserves_manual_triage_and_marks_siblings(tmp_path: P
     backup = store.backup_to(tmp_path / "backup.db")
     assert backup["integrity"] == "ok"
     assert Path(backup["backup_path"]).is_file()
+
+
+def test_oup_repair_requires_backup_and_preserves_decisions(tmp_path):
+    from scholar_alerts.repair import repair_oup
+    from scholar_alerts.identity import compute_paper_key
+    store = AlertStore(tmp_path / "alerts.db")
+    html = (FIXTURES / "scholar_alert_basic.html").read_text()
+    store.ingest_messages([RawMessage(message_id="1", subject="Resveratrol - new results",
+                          sender="scholaralerts-noreply@google.com", received_at="2026-12-01T12:00:00Z",
+                          html_body=html)], rules=ScoringRules.from_file(EXAMPLES / "biomedical_rules.json"))
+    row = store.query_articles()[0]
+    store.set_triage_status([row["article_key"]], "invalid")
+    doi = "10.1093/ced/llaf388"
+    with store.connect() as db:
+        db.execute("UPDATE papers SET doi=? WHERE paper_key=?", (doi+"/8238406", row["paper_key"]))
+        db.execute("UPDATE articles SET doi=?,source_host='academic.oup.com',url=? WHERE article_key=?",
+                   (doi+"/8238406", "https://academic.oup.com/ced/advance-article/doi/"+doi+"/8238406", row["article_key"]))
+    assert repair_oup(store)["eligible_rows"] == 1
+    assert store.query_articles(status="invalid")[0]["doi"].endswith("/8238406")
+    assert repair_oup(store, tmp_path / "old.db")["eligible_rows"] == 1
+    assert store.query_articles(status="invalid")[0]["paper_key"] == compute_paper_key(doi=doi)
+    assert repair_oup(store)["eligible_rows"] == 0
