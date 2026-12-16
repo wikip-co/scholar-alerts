@@ -54,3 +54,9 @@ uv run python benchmarks/bench_offline.py
 ## License
 
 MIT
+
+### Authentication and identity repair
+
+Use native `gws auth login` and check `gws auth status` under the same user as the batch. A configured `SCHOLAR_ALERTS_GWS_FALLBACK` executable may retry an authentication failure on the first listing. Configure it only for the same mailbox. Missing scopes, quota errors and message reads never switch accounts. Keep Vault tokens and exported credentials out of this project.
+
+`scholar-alerts repair-oup --db PATH` previews legacy Oxford DOI corrections. Add `--apply-with-backup NEW_PATH` to create an integrity-checked backup and apply the unambiguous groups transactionally. This is URL normalization, with no DOI registry lookup. Review held groups before assigning conflicting identities. New alerts inherit a unanimous manual sibling decision. Processed siblings are excluded from unprocessed searches.

@@ -72,3 +72,21 @@ def test_eml_message_source_reads_eml_fixture() -> None:
     assert msgs[0].message_id == "curcumin-alert-001@google.com"
     assert msgs[0].subject == "Curcumin - new results"
     assert "PMC9988776" in msgs[0].html_body
+
+
+def test_vault_fallback_is_explicit_and_auth_only(monkeypatch):
+    import pytest
+
+    from scholar_alerts.errors import TransportError
+    monkeypatch.setenv("SCHOLAR_ALERTS_GWS_FALLBACK", "vault-wrapper")
+    for code in ("gws_auth_required", "gws_rate_limited", "gws_permission_denied"):
+        source = GwsGmailSource()
+        error = TransportError("unavailable", code=code)
+        with patch("scholar_alerts.transport.gws.run_gws_json", side_effect=[error, {}]) as run:
+            if code == "gws_auth_required":
+                assert list(source.iter_messages()) == []
+                assert run.call_args_list[-1].args[0] == "vault-wrapper"
+            else:
+                with pytest.raises(TransportError):
+                    list(source.iter_messages())
+                assert run.call_count == 1

@@ -15,7 +15,7 @@ from .models import TRIAGE_STATUSES, RawMessage, SyncSummary
 from .parser import parse_scholar_alert_html
 from .scoring import ScoringRules
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS messages (
@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS articles (
     FOREIGN KEY (paper_key) REFERENCES papers(paper_key)
 );
 
+CREATE INDEX IF NOT EXISTS idx_article_message_url ON articles(message_id,canonical_url);
 CREATE INDEX IF NOT EXISTS idx_articles_status_score ON articles(status, score DESC, received_at DESC);
 CREATE INDEX IF NOT EXISTS idx_articles_paper_key ON articles(paper_key);
 CREATE INDEX IF NOT EXISTS idx_articles_alert_name ON articles(alert_name);
@@ -201,10 +202,26 @@ class AlertStore:
                         ),
                     )
 
+                    # Legacy imports used different article-key hashes. Reuse the stored key.
+                    prior_key = conn.execute(
+                        "SELECT article_key FROM articles WHERE message_id=? AND canonical_url=? AND title=?",
+                        (msg.message_id, art.canonical_url, art.title),
+                    ).fetchone()
+                    if prior_key:
+                        article_key = prior_key[0]
                     prior = conn.execute(
                         "SELECT status_source FROM articles WHERE article_key = ?",
                         (article_key,),
                     ).fetchone()
+
+                    # Apply an unambiguous human decision to subsequent alerts.
+                    # Inherited decisions never vote as independent human choices.
+                    manual = conn.execute(
+                        "SELECT DISTINCT status FROM articles WHERE paper_key=? AND status_source='manual'",
+                        (art.paper_key,),
+                    ).fetchall()
+                    status = manual[0][0] if len(manual) == 1 else scored.status
+                    source = "inherited" if len(manual) == 1 else "auto"
 
                     # Non-destructive upsert: preserve manual triage status on re-ingest!
                     conn.execute(
@@ -215,13 +232,15 @@ class AlertStore:
                             authors_raw, author_count, publication_info, pub_year,
                             snippet, pdf_url, doi, pmid, score, status, status_source,
                             reasons_json, is_open_access, received_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'auto', ?, ?, ?)
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ON CONFLICT(article_key) DO UPDATE SET
                             score = excluded.score,
                             reasons_json = excluded.reasons_json,
                             is_open_access = excluded.is_open_access,
                             pdf_url = CASE WHEN articles.pdf_url = '' THEN excluded.pdf_url ELSE articles.pdf_url END,
                             doi = CASE WHEN articles.doi = '' THEN excluded.doi ELSE articles.doi END,
+                            status_source = CASE WHEN articles.status_source = 'manual'
+                                                 THEN 'manual' ELSE excluded.status_source END,
                             status = CASE
                                 WHEN articles.status_source = 'manual' THEN articles.status
                                 ELSE excluded.status
@@ -246,7 +265,7 @@ class AlertStore:
                             art.doi,
                             art.pmid,
                             scored.score,
-                            scored.status,
+                            status, source,
                             json.dumps(scored.reasons),
                             1 if scored.is_open_access else 0,
                             msg.received_at,
@@ -317,6 +336,7 @@ class AlertStore:
             clauses.append("is_open_access = 1")
         if unprocessed_only:
             clauses.append("processed_at IS NULL")
+            clauses.append("NOT EXISTS (SELECT 1 FROM articles sibling WHERE sibling.paper_key=articles.paper_key AND sibling.processed_at IS NOT NULL)")
         if search:
             like = f"%{search.strip()}%"
             clauses.append("(title LIKE ? OR snippet LIKE ? OR authors_raw LIKE ?)")

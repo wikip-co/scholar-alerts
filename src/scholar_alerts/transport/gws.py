@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import shutil
 import subprocess
 from collections.abc import Iterator
@@ -89,14 +90,21 @@ def run_gws_json(
 
     stdout = (proc.stdout or "").strip()
     if proc.returncode != 0:
-        detail = (proc.stderr or stdout).strip()[:500]
-        raise TransportError(f"gws failed (exit {proc.returncode}): {detail}")
+        detail = (proc.stderr + stdout).lower()
+        code = "gws_failed"
+        if any(k in detail for k in ("invalid_grant", "unauthenticated", "401", "auth login", "no credentials")):
+            code = "gws_auth_required"
+        elif "403" in detail or "insufficient" in detail:
+            code = "gws_permission_denied"
+        elif "429" in detail:
+            code = "gws_rate_limited"
+        raise TransportError(f"gws failed (exit {proc.returncode})", code=code)
     if not stdout:
         return {}
     try:
         data = json.loads(stdout)
     except json.JSONDecodeError as exc:
-        raise TransportError(f"gws returned non-JSON output: {stdout[:300]}") from exc
+        raise TransportError("gws returned non-JSON output") from exc
     if not isinstance(data, dict):
         raise TransportError("gws returned unexpected JSON root type")
     return data
@@ -181,7 +189,16 @@ class GwsGmailSource:
         max_messages: int | None = None,
     ) -> Iterator[RawMessage]:
         seen = existing_ids or set()
-        for msg_id in self.list_message_ids(max_messages=max_messages):
+        try:
+            ids = self.list_message_ids(max_messages=max_messages)
+        except TransportError as exc:
+            # Explicit opt-in, only before any messages are read. Never mix accounts mid-sync.
+            fallback = os.environ.get("SCHOLAR_ALERTS_GWS_FALLBACK", "")
+            if exc.code != "gws_auth_required" or not fallback or fallback == self.gws_bin:
+                raise
+            self.gws_bin = fallback
+            ids = self.list_message_ids(max_messages=max_messages)
+        for msg_id in dict.fromkeys(ids):
             if msg_id in seen:
                 continue
             yield self.get_message(msg_id)
