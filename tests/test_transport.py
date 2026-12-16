@@ -76,6 +76,7 @@ def test_eml_message_source_reads_eml_fixture() -> None:
 
 def test_vault_fallback_is_explicit_and_auth_only(monkeypatch):
     import pytest
+
     from scholar_alerts.errors import TransportError
     monkeypatch.setenv("SCHOLAR_ALERTS_GWS_FALLBACK", "vault-wrapper")
     for code in ("gws_auth_required", "gws_rate_limited", "gws_permission_denied"):

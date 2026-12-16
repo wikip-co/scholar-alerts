@@ -66,8 +66,8 @@ def test_wal_store_ingest_preserves_manual_triage_and_marks_siblings(tmp_path: P
 
 
 def test_oup_repair_requires_backup_and_preserves_decisions(tmp_path):
-    from scholar_alerts.repair import repair_oup
     from scholar_alerts.identity import compute_paper_key
+    from scholar_alerts.repair import repair_oup
     store = AlertStore(tmp_path / "alerts.db")
     html = (FIXTURES / "scholar_alert_basic.html").read_text()
     store.ingest_messages([RawMessage(message_id="1", subject="Resveratrol - new results",
