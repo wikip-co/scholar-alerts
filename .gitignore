@@ -13,3 +13,6 @@ build/
 *.db-wal
 *.db-shm
 out/
+
+/lat.md/.cache/
+/.lat-build/
