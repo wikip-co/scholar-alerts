@@ -5,12 +5,13 @@ import json
 import sys
 from collections.abc import Sequence
 from importlib.metadata import PackageNotFoundError, version
+from itertools import batched
 from pathlib import Path
 from typing import Any
 
 from .config import AlertsConfig
 from .errors import ScholarAlertsError
-from .models import TRIAGE_STATUSES
+from .models import TRIAGE_STATUSES, SyncSummary
 from .parser import parse_scholar_alert_html
 from .scoring import ScoringRules
 from .store import AlertStore
@@ -55,7 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
     sync_p = sub.add_parser("sync", parents=[common], help="Sync Scholar alert emails from Gmail via gws.")
     sync_p.add_argument("--query", help="Override Gmail search query.")
     sync_p.add_argument("--days-back", type=int, help="Only sync messages newer than N days.")
-    sync_p.add_argument("--max-messages", type=int, default=100, help="Maximum Gmail messages to fetch.")
+    sync_p.add_argument("--max-messages", type=int, default=100, help="Maximum unseen messages to fetch, or all matching messages up to this cap with --rescan.")
     sync_p.add_argument("--rescan", action="store_true", help="Re-parse messages already stored (preserves manual triage).")
 
     # import-eml
@@ -157,8 +158,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             existing = set() if args.rescan else store.existing_message_ids()
             msgs = source.iter_messages(existing_ids=existing, max_messages=args.max_messages)
-            summary = store.ingest_messages(msgs, rules=rules, skip_existing=not args.rescan)
-            _emit_json({"ok": True, "result": summary.to_dict()}, compact=compact, stream=sys.stdout)
+            # Fetch outside SQLite write transactions. A later transport failure
+            # leaves completed batches durable, and the next sync skips their IDs.
+            totals = SyncSummary(0, 0, 0, 0, 0, 0).to_dict()
+            for batch in batched(msgs, 20):
+                result = store.ingest_messages(batch, rules=rules, skip_existing=not args.rescan)
+                for key, count in result.to_dict().items():
+                    totals[key] += count
+            _emit_json({"ok": True, "result": totals}, compact=compact, stream=sys.stdout)
             return 0
 
         if args.command == "import-eml":

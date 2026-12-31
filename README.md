@@ -62,3 +62,7 @@ MIT
 Use native `gws auth login` and check `gws auth status` under the same user as the batch. A configured `SCHOLAR_ALERTS_GWS_FALLBACK` executable may retry an authentication failure on the first listing. Configure it only for the same mailbox. Missing scopes, quota errors and message reads never switch accounts. Keep Vault tokens and exported credentials out of this project.
 
 `scholar-alerts repair-oup --db PATH` previews legacy Oxford DOI corrections. Add `--apply-with-backup NEW_PATH` to create an integrity-checked backup and apply the unambiguous groups transactionally. This is URL normalization, with no DOI registry lookup. Review held groups before assigning conflicting identities. New alerts inherit a unanimous manual sibling decision. Processed siblings are excluded from unprocessed searches.
+
+### Catching up after a gap
+
+A normal Gmail sync applies `--max-messages` to distinct unseen messages. It pages past IDs already stored, so consecutive runs with the same date window can reach older messages. Set `--days-back` to cover the gap. Each group of 20 fetched messages commits independently. If Gmail stops responding, rerun the same command after the service recovers. Completed groups remain in SQLite. Use `--rescan` only for deliberate reprocessing, as that includes previously stored IDs in the cap.

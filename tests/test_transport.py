@@ -90,3 +90,30 @@ def test_vault_fallback_is_explicit_and_auth_only(monkeypatch):
                 with pytest.raises(TransportError):
                     list(source.iter_messages())
                 assert run.call_count == 1
+
+
+def test_sync_cap_only_counts_new_distinct_ids():
+    source = GwsGmailSource(days_back=7)
+    pages = [
+        {"messages": [{"id": "old"}], "nextPageToken": "a"},
+        {"messages": [{"id": "new"}, {"id": "new"}], "nextPageToken": "b"},
+        {"messages": [{"id": "last"}, {"id": "extra"}]},
+    ]
+    known = {"old"}
+    with patch("scholar_alerts.transport.gws.run_gws_json", side_effect=pages):
+        result = source.list_message_ids(max_messages=2, existing_ids=known)
+    assert result == ["new", "last"]
+    assert known == {"old"}
+
+
+def test_sync_rejects_gmail_pagination_cycles():
+    import pytest
+
+    from scholar_alerts.errors import TransportError
+
+    source = GwsGmailSource()
+    with (
+        patch("scholar_alerts.transport.gws.run_gws_json", return_value={"nextPageToken": "a"}),
+        pytest.raises(TransportError, match="repeated"),
+    ):
+        source.list_message_ids(max_messages=5)

@@ -43,3 +43,26 @@ def test_cli_parse_import_query_triage_and_backup(tmp_path: Path, capsys) -> Non
     bak = tmp_path / "cli-backup.db"
     assert main(["backup", str(bak), "--db", str(db), "--compact"]) == 0
     assert json.loads(capsys.readouterr().out)["result"]["integrity"] == "ok"
+
+
+def test_sync_resumes_after_late_failure(tmp_path, capsys, monkeypatch):
+    from scholar_alerts.errors import TransportError
+    from scholar_alerts.models import RawMessage
+    from scholar_alerts.transport.gws import GwsGmailSource
+
+    def source(self, *, existing_ids, max_messages):
+        assert max_messages == 100
+        if not existing_ids:
+            for i in range(20):
+                yield RawMessage(str(i), "Alert", "", "2026-01-01", "<p>Example</p>")
+            raise TransportError("late failure", code="interrupted")
+        assert existing_ids == {str(i) for i in range(20)}
+        for i in range(20, 42):
+            yield RawMessage(str(i), "Alert", "", "2026-01-01", "<p>Example</p>")
+
+    monkeypatch.setattr(GwsGmailSource, "iter_messages", source)
+    args = ["sync", "--db", str(tmp_path / "sample.db")]
+    assert main(args) == 1
+    assert json.loads(capsys.readouterr().err)["code"] == "interrupted"
+    assert main(args) == 0
+    assert json.loads(capsys.readouterr().out)["result"]["messages_stored"] == 22

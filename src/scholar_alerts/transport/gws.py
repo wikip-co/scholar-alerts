@@ -131,7 +131,12 @@ class GwsGmailSource:
             return f"{self.query} newer_than:{self.days_back}d"
         return self.query
 
-    def list_message_ids(self, *, max_messages: int | None = None) -> list[str]:
+    def list_message_ids(
+        self, *, max_messages: int | None = None, existing_ids: set[str] | None = None
+    ) -> list[str]:
+        # Limit new message bodies, so repeated bounded syncs can drain the backlog.
+        seen = set(existing_ids or ())
+        tokens: set[str] = set()
         ids: list[str] = []
         page_token: str | None = None
         query = self._effective_query()
@@ -142,7 +147,8 @@ class GwsGmailSource:
                 remaining = max_messages - len(ids)
                 if remaining <= 0:
                     break
-                page_size = min(100, remaining)
+                if not existing_ids:
+                    page_size = min(100, remaining)
 
             params: dict[str, Any] = {"userId": "me", "q": query, "maxResults": page_size}
             if page_token:
@@ -155,11 +161,15 @@ class GwsGmailSource:
             )
             for item in data.get("messages") or []:
                 msg_id = str((item or {}).get("id") or "").strip()
-                if msg_id:
+                if msg_id and msg_id not in seen:
+                    seen.add(msg_id)
                     ids.append(msg_id)
             page_token = data.get("nextPageToken")
             if not page_token or (max_messages is not None and len(ids) >= max_messages):
                 break
+            if page_token in tokens:
+                raise TransportError("Gmail repeated a page token", code="gws_pagination")
+            tokens.add(page_token)
 
         return ids[:max_messages] if max_messages is not None else ids
 
@@ -190,15 +200,13 @@ class GwsGmailSource:
     ) -> Iterator[RawMessage]:
         seen = existing_ids or set()
         try:
-            ids = self.list_message_ids(max_messages=max_messages)
+            ids = self.list_message_ids(max_messages=max_messages, existing_ids=seen)
         except TransportError as exc:
             # Explicit opt-in, only before any messages are read. Never mix accounts mid-sync.
             fallback = os.environ.get("SCHOLAR_ALERTS_GWS_FALLBACK", "")
             if exc.code != "gws_auth_required" or not fallback or fallback == self.gws_bin:
                 raise
             self.gws_bin = fallback
-            ids = self.list_message_ids(max_messages=max_messages)
-        for msg_id in dict.fromkeys(ids):
-            if msg_id in seen:
-                continue
+            ids = self.list_message_ids(max_messages=max_messages, existing_ids=seen)
+        for msg_id in ids:
             yield self.get_message(msg_id)
