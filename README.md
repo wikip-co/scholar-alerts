@@ -1,5 +1,7 @@
 # scholar-alerts
 
+[Architecture, commands, modules and behavior diagrams](docs/diagrams/README.md)
+
 Standalone CLI and Python library for ingesting, parsing, deduplicating, scoring, and querying Google Scholar alert emails in a WAL-mode SQLite database.
 
 ## Features

@@ -1,0 +1,22 @@
+flowchart TB
+    n0(["List Scholar message IDs"])
+    n1{"Already stored?"}
+    n2(["Skip on normal sync"])
+    n3["Fetch MIME payload"]
+    n4["Extract article links"]
+    n5["Compute identity and score"]
+    n6(["Commit records"])
+    n7(["Next message"])
+    n0 --> n1
+    n1 -->|Yes| n2
+    n1 -->|No| n3
+    n3 --> n4
+    n4 --> n5
+    n5 --> n6
+    n6 --> n7
+    n2 --> n7
+    classDef pass fill:#d5f6e6,stroke:#17835e,color:#104f42
+    classDef issue fill:#ffe7d8,stroke:#c95628,color:#81330a
+    classDef check fill:#e4efff,stroke:#476fba,color:#103568
+    class n1 check
+    class n6 pass

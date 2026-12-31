@@ -1,0 +1,8 @@
+stateDiagram-v2
+    [*] --> Queued
+    Queued --> Fetched : Read mail
+    Fetched --> Parsed : Decode HTML
+    Parsed --> Stored : Commit
+    Queued --> Skipped : Known ID
+    Stored --> Selected : Triage
+    Selected --> Processed : Record completion
