@@ -13,3 +13,11 @@ Start at [[src/scholar_alerts/store.py#AlertStore]]. See the [system handbook](h
 Compare the number of new message IDs with the number of article records. Replay a duplicate fixture and inspect the previous selection.
 
 Follow [[tests/test_store.py]] for the corresponding check or workflow.
+
+## Explore
+
+Trace one operation across the commands and the component diagrams.
+
+- [[operation|From inbox to queue]]
+- [[diagrams|Architecture and behavior]]
+- [All components](https://wikip-co.github.io/wikip-research-project/repositories/)

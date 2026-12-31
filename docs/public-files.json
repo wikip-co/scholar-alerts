@@ -1,0 +1,11 @@
+{
+  "docs/diagrams/architecture.png": "1bd31cd7fd959f57d3302b0cfd0c8061ae981222cecaf3aa93b51bfd17d0e8f3",
+  "docs/diagrams/cli.png": "e1f21dab91f6f7a488f2eb4313b4802f599aa9f00c66f95b27b41a314dc71876",
+  "docs/diagrams/flow.png": "53f61c455b3f10beedef33304006958e7cd0eaad41250dd9a907cd99a931c137",
+  "docs/diagrams/lifecycle.png": "be9eb5a79e731eadc7d6534e2092bb8aeeb2697fc747bb1f8fb9b32a3adcf34c",
+  "docs/diagrams/modules.png": "dce9d316a55b8b2d3d754984eb046517224ec62690dbc1aed62f594f9a836e1e",
+  "docs/diagrams/statechart.png": "750401464a868e9e01e6ff8ae6467c266d586d50e5b1d3d26f78b840dca4c4e1",
+  "lat.md/diagrams.md": "601ced17b16394a38cee47a6c42188124dda4c9f29ccc2e23dd483fa63694a9e",
+  "lat.md/lat.md": "811f86d7a2c2ec2d9a6ebac47a32fd91f4c79db8fb558ed48c8827c4f21cd50a",
+  "lat.md/operation.md": "82223d2fbd58b5878b70bd7f20ae0e7f34c077e77f5d865231a10327fc8648ed"
+}
