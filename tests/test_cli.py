@@ -66,3 +66,11 @@ def test_sync_resumes_after_late_failure(tmp_path, capsys, monkeypatch):
     assert json.loads(capsys.readouterr().err)["code"] == "interrupted"
     assert main(args) == 0
     assert json.loads(capsys.readouterr().out)["result"]["messages_stored"] == 22
+
+
+def test_cli_sync_rejects_days_back_zero(tmp_path: Path, capsys) -> None:
+    rc = main(["sync", "--db", str(tmp_path / "sample.db"), "--days-back", "0", "--compact"])
+    assert rc == 1
+    err = json.loads(capsys.readouterr().err)
+    assert err["ok"] is False
+    assert err["code"] == "invalid_argument"

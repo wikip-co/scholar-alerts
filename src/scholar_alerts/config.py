@@ -40,6 +40,7 @@ class AlertsConfig:
     db_path: Path = Path("./scholar-alerts.db")
     rules_path: Path | None = None
     gws_bin: str = "gws"
+    gws_fallback: str = ""
     gmail_query: str = DEFAULT_GMAIL_QUERY
 
     @classmethod
@@ -70,5 +71,6 @@ class AlertsConfig:
             db_path=Path(db_raw).expanduser(),
             rules_path=Path(rules_raw).expanduser() if rules_raw else None,
             gws_bin=merged.get("GWS_BIN", "").strip() or "gws",
+            gws_fallback=merged.get("SCHOLAR_ALERTS_GWS_FALLBACK", "").strip(),
             gmail_query=merged.get("SCHOLAR_ALERTS_QUERY", "").strip() or DEFAULT_GMAIL_QUERY,
         )

@@ -6,7 +6,11 @@ import hashlib
 import re
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
-DOI_RE = re.compile(r"\b(10\.\d{4,9}/[-._;()/:A-Za-z0-9]+)\b")
+DOI_RE = re.compile(r"\b(10\.\d{4,9}/[-._;()/:A-Za-z0-9]+)")
+_DOI_SUFFIX_RE = re.compile(
+    r"(?:/(?:full|abstract|pdf|epdf|html)|\.(?:pdf|full))+$",
+    re.IGNORECASE,
+)
 PMID_URL_RE = re.compile(r"pubmed\.ncbi\.nlm\.nih\.gov/(\d{5,9})(?:/|$)", re.IGNORECASE)
 
 # Only strip analytics/tracking query parameters; preserve identity params like ?id=123 or ?article=456
@@ -31,6 +35,20 @@ TRACKING_PARAM_EXACT = frozenset(
 TRACKING_PARAM_PREFIXES = ("utm_", "ga_", "pk_", "oly_", "vero_", "hs")
 
 
+def _trim_doi(doi: str) -> str:
+    """Strip trailing publisher format/path suffixes and unbalanced punctuation."""
+    current = doi
+    while True:
+        prev = current
+        current = current.rstrip(".,;]}:/")
+        while current.endswith(")") and current.count(")") > current.count("("):
+            current = current[:-1]
+        current = _DOI_SUFFIX_RE.sub("", current)
+        current = current.rstrip(".,;]}:/")
+        if current == prev:
+            return current
+
+
 def normalize_doi(raw: str | None) -> str:
     if not raw:
         return ""
@@ -43,12 +61,13 @@ def normalize_doi(raw: str | None) -> str:
         path = urlsplit(cleaned).path
         oup = re.search(
             r"/(?:advance-)?article(?:-abstract|-pdf)?/doi/(10\.1093/[^/]+/[^/]+)/[0-9]+(?:/[^/]+\.pdf)?/?$",
-            path, re.IGNORECASE,
+            path,
+            re.IGNORECASE,
         )
         if oup:
             cleaned = oup.group(1)
     match = DOI_RE.search(cleaned)
-    return match.group(1).rstrip(".,;)]}") if match else ""
+    return _trim_doi(match.group(1)) if match else ""
 
 
 def extract_pmid(url: str | None) -> str:

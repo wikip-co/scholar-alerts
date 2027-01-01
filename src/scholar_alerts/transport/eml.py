@@ -7,6 +7,7 @@ import email.policy
 import hashlib
 import mailbox
 from collections.abc import Iterator
+from contextlib import closing
 from datetime import UTC, datetime
 from email.message import EmailMessage, Message
 from email.utils import parsedate_to_datetime
@@ -88,16 +89,16 @@ class EmlMessageSource:
         yielded = 0
 
         if self.path.is_file() and self.path.suffix.lower() == ".mbox":
-            mbox = mailbox.mbox(str(self.path))
-            for idx, msg in enumerate(mbox):
-                fallback = f"mbox:{self.path.name}:{idx}"
-                raw_msg = _email_to_raw_message(msg, fallback_id=fallback)
-                if raw_msg.message_id in seen:
-                    continue
-                yield raw_msg
-                yielded += 1
-                if max_messages is not None and yielded >= max_messages:
-                    return
+            with closing(mailbox.mbox(str(self.path))) as mbox:
+                for idx, msg in enumerate(mbox):
+                    fallback = f"mbox:{self.path.name}:{idx}"
+                    raw_msg = _email_to_raw_message(msg, fallback_id=fallback)
+                    if raw_msg.message_id in seen:
+                        continue
+                    yield raw_msg
+                    yielded += 1
+                    if max_messages is not None and yielded >= max_messages:
+                        return
             return
 
         files = (

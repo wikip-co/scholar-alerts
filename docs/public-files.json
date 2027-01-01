@@ -8,9 +8,9 @@
   "lat.md/diagrams.md": "601ced17b16394a38cee47a6c42188124dda4c9f29ccc2e23dd483fa63694a9e",
   "lat.md/lat.md": "811f86d7a2c2ec2d9a6ebac47a32fd91f4c79db8fb558ed48c8827c4f21cd50a",
   "lat.md/operation.md": "82223d2fbd58b5878b70bd7f20ae0e7f34c077e77f5d865231a10327fc8648ed",
-  "src/scholar_alerts/cli.py": "b3e0b66d9483f3744a3d2564e78f95e15bfcc47848b2e07643ba135c6d47d295",
-  "src/scholar_alerts/identity.py": "36a87e3a47bf2b559ae35458d75a26100630048aa8219d44a6c8b0ff6d022693",
+  "src/scholar_alerts/cli.py": "f6c2a91dbfb41df3bd861b75db00c51c9efd63660f5d4f0a9341e457278ca43c",
+  "src/scholar_alerts/identity.py": "ff8c3e2565635b53932eeb7cf7be26b04dab1b2eed327cc3e99180cf99249051",
   "src/scholar_alerts/parser.py": "93e22f0f370ddb636f2018269c4971609d25a1fdb57c84b1518a04fd5239ef4b",
-  "src/scholar_alerts/store.py": "5a97c8425b4242454d4668b44d2d00df8fafd2e1e122e9c24dce301c4d54746b",
-  "tests/test_store.py": "11de601368b4dbda4f608de00e5ee7ac84f54139450c7517a6823d31e3c23e82"
+  "src/scholar_alerts/store.py": "dcca74f4b98a2451ba003ca23e0456c86239b43d0b929fc0263a420666bb20f3",
+  "tests/test_store.py": "6ef1cf3503dd1eb2a5583f3bd35689d045bd641005b17a1282ffc2e927cb1f50"
 }

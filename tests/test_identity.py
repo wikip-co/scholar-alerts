@@ -45,3 +45,38 @@ def test_oup_advance_article_page_id_is_not_part_of_doi() -> None:
     assert normalize_doi(raw) == raw
     assert normalize_doi(f"https://doi.org/{raw}") == raw
     assert normalize_doi("10.21203/rs.3.rs-6415061/v1") == "10.21203/rs.3.rs-6415061/v1"
+
+
+def test_normalize_doi_strips_publisher_suffixes_and_preserves_balanced_parens() -> None:
+    # Frontiers /full vs /abstract vs /pdf vs /html
+    expected = "10.3389/fnut.2026.99999"
+    for url in (
+        "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2026.99999/full",
+        "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2026.99999/abstract",
+        "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2026.99999/pdf",
+        "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2026.99999/html/",
+        "https://www.frontiersin.org/journals/nutrition/articles/10.3389/fnut.2026.99999/full?utm_source=scholar",
+        "10.3389/fnut.2026.99999.full",
+        "10.3389/fnut.2026.99999.pdf",
+        "10.3389/fnut.2026.99999/full.pdf",
+    ):
+        assert normalize_doi(url) == expected, f"Failed for {url}"
+
+    assert compute_paper_key(
+        doi="https://www.frontiersin.org/articles/10.3389/fnut.2026.99999/full"
+    ) == compute_paper_key(
+        doi="https://www.frontiersin.org/articles/10.3389/fnut.2026.99999/abstract"
+    )
+
+    # Springer .pdf and Wiley /epdf
+    assert normalize_doi("https://link.springer.com/content/pdf/10.1007/s00394-025-01234-5.pdf") == "10.1007/s00394-025-01234-5"
+    assert normalize_doi("https://onlinelibrary.wiley.com/doi/10.1002/ptr.8123/epdf") == "10.1002/ptr.8123"
+    assert normalize_doi("https://onlinelibrary.wiley.com/doi/epdf/10.1002/ptr.8123") == "10.1002/ptr.8123"
+    assert normalize_doi("http://dx.doi.org/10.1038/s41598-024-00001-1") == "10.1038/s41598-024-00001-1"
+
+    # Balanced parentheses preserved, trailing sentence punctuation / unbalanced parens stripped
+    assert normalize_doi("10.1016/S0378-8741(02)00147-2") == "10.1016/S0378-8741(02)00147-2"
+    assert normalize_doi("(see 10.1016/S0378-8741(02)00147-2).") == "10.1016/S0378-8741(02)00147-2"
+    assert normalize_doi("10.1002/abc(123)") == "10.1002/abc(123)"
+    assert normalize_doi("(10.1002/abc(123)).") == "10.1002/abc(123)"
+    assert normalize_doi("(10.1038/s41598-024-00001-1).") == "10.1038/s41598-024-00001-1"

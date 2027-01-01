@@ -117,3 +117,89 @@ def test_sync_rejects_gmail_pagination_cycles():
         pytest.raises(TransportError, match="repeated"),
     ):
         source.list_message_ids(max_messages=5)
+
+
+def test_gws_rejects_non_positive_days_back() -> None:
+    import pytest
+
+    from scholar_alerts.errors import InvalidArgumentError
+
+    for bad in (0, -1, -30):
+        with pytest.raises(InvalidArgumentError, match="days-back"):
+            GwsGmailSource(days_back=bad)
+
+
+def test_gws_fallback_honors_env_file_config(tmp_path: Path, monkeypatch) -> None:
+    from scholar_alerts.config import AlertsConfig
+    from scholar_alerts.errors import TransportError
+
+    monkeypatch.delenv("SCHOLAR_ALERTS_GWS_FALLBACK", raising=False)
+    env_file = tmp_path / "alerts.env"
+    env_file.write_text("SCHOLAR_ALERTS_GWS_FALLBACK=dotenv-vault-wrapper\n", encoding="utf-8")
+
+    cfg = AlertsConfig.from_env(env_file=env_file, environ={})
+    assert cfg.gws_fallback == "dotenv-vault-wrapper"
+
+    source = GwsGmailSource(gws_bin=cfg.gws_bin, gws_fallback=cfg.gws_fallback)
+    error = TransportError("auth needed", code="gws_auth_required")
+    with patch("scholar_alerts.transport.gws.run_gws_json", side_effect=[error, {}]) as run:
+        assert list(source.iter_messages()) == []
+        assert run.call_args_list[-1].args[0] == "dotenv-vault-wrapper"
+
+
+def test_gws_get_message_keeps_compact_metadata_without_body_blobs() -> None:
+    fake_payload = {
+        "id": "m99",
+        "threadId": "t99",
+        "labelIds": ["INBOX", "UNREAD"],
+        "internalDate": "1796119200000",
+        "snippet": "Study snippet",
+        "payload": {
+            "headers": [
+                {"name": "Subject", "value": "Berberine - new results"},
+                {"name": "From", "value": "scholaralerts-noreply@google.com"},
+            ],
+            "mimeType": "text/html",
+            "body": {"data": _b64u("<html><body><h3>Title</h3></body></html>")},
+        },
+    }
+    source = GwsGmailSource()
+    with patch("scholar_alerts.transport.gws.run_gws_json", return_value=fake_payload):
+        msg = source.get_message("m99")
+    assert msg.raw_metadata["id"] == "m99"
+    assert msg.raw_metadata["threadId"] == "t99"
+    assert msg.raw_metadata["labelIds"] == ["INBOX", "UNREAD"]
+    assert msg.raw_metadata["internalDate"] == "1796119200000"
+    assert msg.raw_metadata["snippet"] == "Study snippet"
+    assert len(msg.raw_metadata["headers"]) == 2
+    assert "body" not in msg.raw_metadata
+    assert "payload" not in msg.raw_metadata
+
+
+def test_eml_source_closes_mbox_on_early_stop(tmp_path: Path) -> None:
+    import email.message
+    import mailbox
+
+    mbox_path = tmp_path / "alerts.mbox"
+    mb = mailbox.mbox(str(mbox_path))
+    for i in range(3):
+        m = email.message.EmailMessage()
+        m["Message-ID"] = f"<mbox-{i}@google.com>"
+        m["Subject"] = f"Topic {i} - new results"
+        m["From"] = "scholaralerts-noreply@google.com"
+        m.set_content("<p>Body</p>", subtype="html")
+        mb.add(m)
+    mb.close()
+
+    closed = False
+    orig_close = mailbox.mbox.close
+
+    def tracking_close(self):
+        nonlocal closed
+        closed = True
+        return orig_close(self)
+
+    with patch.object(mailbox.mbox, "close", tracking_close):
+        msgs = list(EmlMessageSource(mbox_path).iter_messages(max_messages=1))
+    assert len(msgs) == 1
+    assert closed is True

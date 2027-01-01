@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,16 @@ from .parser import parse_scholar_alert_html
 from .scoring import ScoringRules
 
 SCHEMA_VERSION = 2
+
+_BLOB_METADATA_KEYS = frozenset({"body", "parts", "html_body", "raw", "data"})
+_COMPACT_GMAIL_KEYS = ("id", "threadId", "labelIds", "internalDate", "snippet", "historyId", "sizeEstimate")
+
+_UNPROCESSED_SIBLING_SQL = (
+    "processed_at IS NULL AND NOT EXISTS ("
+    "SELECT 1 FROM articles sibling "
+    "WHERE sibling.paper_key = articles.paper_key AND sibling.processed_at IS NOT NULL"
+    ")"
+)
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS messages (
@@ -85,6 +96,46 @@ def _utc_now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _extract_compact_headers(raw_headers: Any) -> list[dict[str, str]]:
+    if not isinstance(raw_headers, list):
+        return []
+    out: list[dict[str, str]] = []
+    for item in raw_headers:
+        if isinstance(item, dict) and item.get("name"):
+            out.append({"name": str(item["name"]), "value": str(item.get("value") or "")})
+    return out
+
+
+def sanitize_raw_metadata(metadata: dict[str, Any] | None) -> dict[str, Any]:
+    """Strip large Gmail MIME/HTML payload blobs while keeping compact message metadata."""
+    if not isinstance(metadata, dict) or not metadata:
+        return {}
+
+    cleaned: dict[str, Any] = {}
+    if isinstance(metadata.get("payload"), dict):
+        payload = metadata["payload"]
+        for key in _COMPACT_GMAIL_KEYS:
+            if key in metadata:
+                cleaned[key] = metadata[key]
+        headers = _extract_compact_headers(payload.get("headers"))
+        if headers:
+            cleaned["headers"] = headers
+        return cleaned
+
+    for key, value in metadata.items():
+        if str(key).lower() in _BLOB_METADATA_KEYS:
+            continue
+        if key == "headers":
+            cleaned["headers"] = _extract_compact_headers(value)
+        elif isinstance(value, dict):
+            nested = sanitize_raw_metadata(value)
+            if nested:
+                cleaned[key] = nested
+        else:
+            cleaned[key] = value
+    return cleaned
+
+
 # @lat: [[lat.md/operation#From inbox to queue]]
 class AlertStore:
     """Thread/process-safe WAL SQLite store for parsed Google Scholar alerts."""
@@ -94,14 +145,16 @@ class AlertStore:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
-    def connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path), timeout=30.0)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA synchronous=NORMAL")
-        conn.execute("PRAGMA foreign_keys=ON")
-        conn.execute("PRAGMA busy_timeout=30000")
-        return conn
+    @contextmanager
+    def connect(self) -> Iterator[sqlite3.Connection]:
+        with closing(sqlite3.connect(str(self.db_path), timeout=30.0)) as conn:
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
+            conn.execute("PRAGMA foreign_keys=ON")
+            conn.execute("PRAGMA busy_timeout=30000")
+            with conn:
+                yield conn
 
     def _init_db(self) -> None:
         with self.connect() as conn:
@@ -147,6 +200,7 @@ class AlertStore:
                     continue
 
                 alert = parse_scholar_alert_html(msg.html_body, subject=msg.subject)
+                compact_meta = json.dumps(sanitize_raw_metadata(msg.raw_metadata))
                 conn.execute(
                     """
                     INSERT INTO messages (
@@ -156,7 +210,8 @@ class AlertStore:
                     ON CONFLICT(message_id) DO UPDATE SET
                         alert_name = excluded.alert_name,
                         subject = excluded.subject,
-                        article_count = excluded.article_count
+                        article_count = excluded.article_count,
+                        raw_metadata_json = excluded.raw_metadata_json
                     """,
                     (
                         msg.message_id,
@@ -167,7 +222,7 @@ class AlertStore:
                         msg.received_at,
                         now,
                         len(alert.articles),
-                        json.dumps(msg.raw_metadata),
+                        compact_meta,
                     ),
                 )
                 stored += 1
@@ -187,9 +242,11 @@ class AlertStore:
                             source_host, first_seen_at, last_seen_at
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                         ON CONFLICT(paper_key) DO UPDATE SET
-                            doi = CASE WHEN papers.doi = '' THEN excluded.doi ELSE papers.doi END,
-                            pmid = CASE WHEN papers.pmid = '' THEN excluded.pmid ELSE papers.pmid END,
-                            last_seen_at = excluded.last_seen_at
+                            title = CASE WHEN excluded.title != '' THEN excluded.title ELSE papers.title END,
+                            doi = CASE WHEN excluded.doi != '' THEN excluded.doi ELSE papers.doi END,
+                            pmid = CASE WHEN excluded.pmid != '' THEN excluded.pmid ELSE papers.pmid END,
+                            first_seen_at = MIN(papers.first_seen_at, excluded.first_seen_at),
+                            last_seen_at = MAX(papers.last_seen_at, excluded.last_seen_at)
                         """,
                         (
                             art.paper_key,
@@ -203,11 +260,19 @@ class AlertStore:
                         ),
                     )
 
-                    # Legacy imports used different article-key hashes. Reuse the stored key.
+                    # Legacy imports used different article-key hashes; also match unique
+                    # (message_id, canonical_url) so --rescan updates titles in-place.
                     prior_key = conn.execute(
                         "SELECT article_key FROM articles WHERE message_id=? AND canonical_url=? AND title=?",
                         (msg.message_id, art.canonical_url, art.title),
                     ).fetchone()
+                    if not prior_key:
+                        url_matches = conn.execute(
+                            "SELECT article_key FROM articles WHERE message_id=? AND canonical_url=?",
+                            (msg.message_id, art.canonical_url),
+                        ).fetchall()
+                        if len(url_matches) == 1:
+                            prior_key = url_matches[0]
                     if prior_key:
                         article_key = prior_key[0]
                     prior = conn.execute(
@@ -235,11 +300,24 @@ class AlertStore:
                             reasons_json, is_open_access, received_at
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ON CONFLICT(article_key) DO UPDATE SET
+                            paper_key = excluded.paper_key,
+                            alert_name = excluded.alert_name,
+                            title = excluded.title,
+                            url = excluded.url,
+                            canonical_url = excluded.canonical_url,
+                            source_host = excluded.source_host,
+                            format_label = excluded.format_label,
+                            authors_raw = excluded.authors_raw,
+                            author_count = excluded.author_count,
+                            publication_info = excluded.publication_info,
+                            pub_year = excluded.pub_year,
+                            snippet = excluded.snippet,
                             score = excluded.score,
                             reasons_json = excluded.reasons_json,
                             is_open_access = excluded.is_open_access,
-                            pdf_url = CASE WHEN articles.pdf_url = '' THEN excluded.pdf_url ELSE articles.pdf_url END,
-                            doi = CASE WHEN articles.doi = '' THEN excluded.doi ELSE articles.doi END,
+                            pdf_url = CASE WHEN excluded.pdf_url != '' THEN excluded.pdf_url ELSE articles.pdf_url END,
+                            doi = CASE WHEN excluded.doi != '' THEN excluded.doi ELSE articles.doi END,
+                            pmid = CASE WHEN excluded.pmid != '' THEN excluded.pmid ELSE articles.pmid END,
                             status_source = CASE WHEN articles.status_source = 'manual'
                                                  THEN 'manual' ELSE excluded.status_source END,
                             status = CASE
@@ -266,7 +344,8 @@ class AlertStore:
                             art.doi,
                             art.pmid,
                             scored.score,
-                            status, source,
+                            status,
+                            source,
                             json.dumps(scored.reasons),
                             1 if scored.is_open_access else 0,
                             msg.received_at,
@@ -289,11 +368,11 @@ class AlertStore:
     def list_alerts(self) -> list[dict[str, Any]]:
         with self.connect() as conn:
             rows = conn.execute(
-                """
+                f"""
                 SELECT alert_name,
                        COUNT(*) AS article_count,
                        SUM(CASE WHEN status = 'selected' THEN 1 ELSE 0 END) AS selected_count,
-                       SUM(CASE WHEN processed_at IS NULL THEN 1 ELSE 0 END) AS unprocessed_count,
+                       SUM(CASE WHEN {_UNPROCESSED_SIBLING_SQL} THEN 1 ELSE 0 END) AS unprocessed_count,
                        MAX(received_at) AS latest_received_at
                 FROM articles
                 GROUP BY alert_name
@@ -336,8 +415,7 @@ class AlertStore:
         if open_access_only:
             clauses.append("is_open_access = 1")
         if unprocessed_only:
-            clauses.append("processed_at IS NULL")
-            clauses.append("NOT EXISTS (SELECT 1 FROM articles sibling WHERE sibling.paper_key=articles.paper_key AND sibling.processed_at IS NOT NULL)")
+            clauses.append(_UNPROCESSED_SIBLING_SQL)
         if search:
             like = f"%{search.strip()}%"
             clauses.append("(title LIKE ? OR snippet LIKE ? OR authors_raw LIKE ?)")
@@ -414,7 +492,9 @@ class AlertStore:
             art_count = int(conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0])
             paper_count = int(conn.execute("SELECT COUNT(*) FROM papers").fetchone()[0])
             unprocessed = int(
-                conn.execute("SELECT COUNT(*) FROM articles WHERE processed_at IS NULL").fetchone()[0]
+                conn.execute(
+                    f"SELECT COUNT(*) FROM articles WHERE {_UNPROCESSED_SIBLING_SQL}"
+                ).fetchone()[0]
             )
             by_status = {
                 str(r["status"]): int(r["cnt"])
@@ -438,7 +518,11 @@ class AlertStore:
         """Perform a safe online SQLite backup with integrity verification."""
         dest = Path(destination).expanduser().resolve()
         dest.parent.mkdir(parents=True, exist_ok=True)
-        with self.connect() as src_conn, sqlite3.connect(str(dest)) as dst_conn:
+        with (
+            self.connect() as src_conn,
+            closing(sqlite3.connect(str(dest))) as dst_conn,
+            dst_conn,
+        ):
             src_conn.backup(dst_conn)
             integrity = str(dst_conn.execute("PRAGMA integrity_check").fetchone()[0])
         if integrity.lower() != "ok":

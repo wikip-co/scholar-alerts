@@ -98,6 +98,9 @@ def build_parser() -> argparse.ArgumentParser:
     repair = sub.add_parser("repair-oup", parents=[common], help="Preview Oxford DOI repair.")
     repair.add_argument("--apply-with-backup", type=Path, help="Apply only unambiguous repairs after verified backup.")
 
+    repair_dois = sub.add_parser("repair-dois", parents=[common], help="Preview malformed suffixed DOI repair (/full, /abstract, .pdf, etc.).")
+    repair_dois.add_argument("--apply-with-backup", type=Path, help="Apply only unambiguous repairs after verified backup.")
+
     # stats
     sub.add_parser("stats", parents=[common], help="Show database statistics and health.")
 
@@ -150,9 +153,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             _emit_json({"ok": True, "result": summary}, compact=compact, stream=sys.stdout)
             return 0
 
+        if args.command == "repair-dois":
+            from .repair import repair_doi_suffixes
+            summary = repair_doi_suffixes(store, args.apply_with_backup)
+            _emit_json({"ok": True, "result": summary}, compact=compact, stream=sys.stdout)
+            return 0
+
         if args.command == "sync":
             source = GwsGmailSource(
                 gws_bin=cfg.gws_bin,
+                gws_fallback=cfg.gws_fallback,
                 query=args.query or cfg.gmail_query,
                 days_back=args.days_back,
             )

@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from ..config import DEFAULT_GMAIL_QUERY
-from ..errors import TransportError
+from ..errors import InvalidArgumentError, TransportError
 from ..models import RawMessage
 
 
@@ -117,17 +117,21 @@ class GwsGmailSource:
         self,
         *,
         gws_bin: str = "gws",
+        gws_fallback: str | None = None,
         query: str = DEFAULT_GMAIL_QUERY,
         days_back: int | None = None,
         timeout: float = 60.0,
     ) -> None:
+        if days_back is not None and days_back <= 0:
+            raise InvalidArgumentError("--days-back must be a positive integer (>= 1)")
         self.gws_bin = gws_bin
+        self.gws_fallback = gws_fallback
         self.query = query
         self.days_back = days_back
         self.timeout = timeout
 
     def _effective_query(self) -> str:
-        if self.days_back is not None and self.days_back > 0:
+        if self.days_back is not None:
             return f"{self.query} newer_than:{self.days_back}d"
         return self.query
 
@@ -182,6 +186,11 @@ class GwsGmailSource:
         )
         payload = data.get("payload") or {}
         headers = _header_map(payload)
+        compact_headers = [
+            {"name": str(h.get("name") or ""), "value": str(h.get("value") or "")}
+            for h in (payload.get("headers") or [])
+            if isinstance(h, dict) and h.get("name")
+        ]
         return RawMessage(
             message_id=str(data.get("id") or message_id),
             thread_id=str(data.get("threadId") or ""),
@@ -189,7 +198,14 @@ class GwsGmailSource:
             sender=headers.get("from", ""),
             received_at=_iso_from_internal_date(data.get("internalDate")),
             html_body=extract_html_from_gmail_payload(payload),
-            raw_metadata={"snippet": data.get("snippet", "")},
+            raw_metadata={
+                "id": str(data.get("id") or message_id),
+                "threadId": str(data.get("threadId") or ""),
+                "labelIds": list(data.get("labelIds") or []),
+                "internalDate": str(data.get("internalDate") or ""),
+                "snippet": str(data.get("snippet") or ""),
+                "headers": compact_headers,
+            },
         )
 
     def iter_messages(
@@ -203,7 +219,11 @@ class GwsGmailSource:
             ids = self.list_message_ids(max_messages=max_messages, existing_ids=seen)
         except TransportError as exc:
             # Explicit opt-in, only before any messages are read. Never mix accounts mid-sync.
-            fallback = os.environ.get("SCHOLAR_ALERTS_GWS_FALLBACK", "")
+            fallback = (
+                self.gws_fallback
+                if self.gws_fallback is not None and self.gws_fallback != ""
+                else os.environ.get("SCHOLAR_ALERTS_GWS_FALLBACK", "")
+            )
             if exc.code != "gws_auth_required" or not fallback or fallback == self.gws_bin:
                 raise
             self.gws_bin = fallback
