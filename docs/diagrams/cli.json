@@ -1,100 +1,79 @@
 {
   "title": "scholar-alerts · Command surface",
-  "direction": "LR",
+  "direction": "TB",
   "graph_attr": {
     "bgcolor": "#ffffff",
-    "pad": "0.24",
-    "ranksep": "0.42",
-    "nodesep": "0.24",
+    "pad": "0.32",
+    "ranksep": "0.67",
+    "nodesep": "0.44",
     "fontname": "DejaVu Sans Bold",
     "fontsize": "16",
-    "fontcolor": "#183652"
+    "fontcolor": "#183652",
+    "label": "",
+    "splines": "polyline",
+    "dpi": "125"
   },
   "node_attr": {
+    "shape": "plain",
     "fontname": "DejaVu Sans",
-    "fontsize": "12",
-    "fontcolor": "#19334d",
-    "penwidth": "1.25",
-    "margin": "0.15,0.11",
-    "height": "0.53"
+    "fontsize": "13",
+    "fontcolor": "#153646"
   },
   "edge_attr": {
     "arrowsize": "0.72",
-    "color": "#596f89",
-    "penwidth": "1.25"
+    "color": "#557990",
+    "penwidth": "1.25",
+    "tailport": "s",
+    "headport": "n"
   },
   "nodes": [
     {
       "id": "n0",
       "label": "scholar-alerts",
-      "attrs": {
-        "color": "#4076a3",
-        "fillcolor": "#e6f1fb",
-        "style": "rounded,filled"
-      }
+      "icon": "programming.language.Bash",
+      "description": "Choose intake operation"
     },
     {
       "id": "n1",
       "label": "sync · import-eml",
-      "attrs": {
-        "color": "#7086a1",
-        "fillcolor": "#f3f6fa",
-        "style": "rounded,filled"
-      }
+      "icon": "oci.monitoring.Email",
+      "description": "Collect messages"
     },
     {
       "id": "n2",
       "label": "parse",
-      "attrs": {
-        "color": "#7086a1",
-        "fillcolor": "#f3f6fa",
-        "style": "rounded,filled"
-      }
+      "icon": "programming.language.Python",
+      "description": "Extract from saved mail"
     },
     {
       "id": "n3",
       "label": "articles · alerts · stats",
-      "attrs": {
-        "color": "#7086a1",
-        "fillcolor": "#f3f6fa",
-        "style": "rounded,filled"
-      }
+      "icon": "azure.general.Search",
+      "description": "Inspect queue records"
     },
     {
       "id": "n4",
       "label": "triage · mark-processed",
-      "attrs": {
-        "color": "#7086a1",
-        "fillcolor": "#f3f6fa",
-        "style": "rounded,filled"
-      }
+      "icon": "custom.workflow.Collectors",
+      "description": "Update status"
     },
     {
       "id": "n5",
       "label": "backup · repair-oup",
-      "attrs": {
-        "color": "#7086a1",
-        "fillcolor": "#f3f6fa",
-        "style": "rounded,filled"
-      }
+      "icon": "azure.general.GlobeSuccess",
+      "description": "Maintain local data"
     },
     {
       "id": "n6",
       "label": "HTML and scoring",
-      "attrs": {
-        "color": "#7086a1",
-        "fillcolor": "#f3f6fa",
-        "style": "rounded,filled"
-      }
+      "icon": "azure.general.ControlsHorizontal",
+      "description": "Normalize and prioritize"
     },
     {
       "id": "n7",
       "label": "AlertStore",
-      "attrs": {
-        "color": "#208271",
-        "fillcolor": "#dbf5ed",
-        "style": "rounded,filled"
-      }
+      "icon": "programming.flowchart.Database",
+      "description": "Persist changes"
     }
   ],
   "edges": [
@@ -143,5 +122,7 @@
       "to": "n7"
     }
   ],
-  "wrap_width": 35
+  "wrap_width": 26,
+  "icon_layout": "above",
+  "icon_size": 52
 }

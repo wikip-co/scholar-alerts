@@ -85,6 +85,7 @@ def _utc_now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+# @lat: [[lat.md/operation#From inbox to queue]]
 class AlertStore:
     """Thread/process-safe WAL SQLite store for parsed Google Scholar alerts."""
 
