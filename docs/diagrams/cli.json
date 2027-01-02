@@ -59,9 +59,9 @@
     },
     {
       "id": "n5",
-      "label": "backup · repair-oup",
+      "label": "backup · repair-oup · repair-dois",
       "icon": "azure.general.GlobeSuccess",
-      "description": "Maintain local data"
+      "description": "Backup and repair DOIs"
     },
     {
       "id": "n6",

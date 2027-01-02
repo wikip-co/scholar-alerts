@@ -4,8 +4,8 @@ flowchart TB
     n2(["Skip on normal sync"])
     n3["Fetch MIME payload"]
     n4["Extract article links"]
-    n5["Compute identity and score"]
-    n6(["Commit records"])
+    n5["Normalize DOI, key & score"]
+    n6(["Strip blobs & commit batch"])
     n7(["Next message"])
     n0 --> n1
     n1 -->|Yes| n2

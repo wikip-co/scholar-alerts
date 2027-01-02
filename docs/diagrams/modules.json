@@ -67,13 +67,19 @@
       "id": "n6",
       "label": "identity.py",
       "icon": "azure.general.Tag",
-      "description": "Resolve article keys"
+      "description": "Normalize DOI & keys"
     },
     {
       "id": "n7",
       "label": "models.py",
       "icon": "custom.workflow.Json",
       "description": "Describe alert records"
+    },
+    {
+      "id": "n8",
+      "label": "repair.py",
+      "icon": "azure.general.GlobeSuccess",
+      "description": "Transactional DOI repair"
     }
   ],
   "edges": [
@@ -90,6 +96,10 @@
       "to": "n3"
     },
     {
+      "from": "n0",
+      "to": "n8"
+    },
+    {
       "from": "n3",
       "to": "n4"
     },
@@ -103,6 +113,14 @@
     },
     {
       "from": "n4",
+      "to": "n6"
+    },
+    {
+      "from": "n8",
+      "to": "n3"
+    },
+    {
+      "from": "n8",
       "to": "n6"
     },
     {

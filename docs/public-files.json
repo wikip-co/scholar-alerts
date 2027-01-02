@@ -1,16 +1,17 @@
 {
-  "docs/diagrams/architecture.png": "9d8aa9baf3bcc25269c931075d7146a2d003d35ab9e4b32a586193508174d3be",
-  "docs/diagrams/cli.png": "f813d60bec5a6ef5a0685b07d40d7d65a4053379763ec8389bf44d6c585133c4",
-  "docs/diagrams/flow.png": "53f61c455b3f10beedef33304006958e7cd0eaad41250dd9a907cd99a931c137",
+  "docs/diagrams/architecture.png": "226a06b4fd434b2c9c8dbba916897b6a001488dbc03374c545faa368ce266582",
+  "docs/diagrams/cli.png": "25d8aa001f793b177996c111ac916aa51985f86530b613f0d1f2991631e0f69b",
+  "docs/diagrams/flow.png": "f473b49c0c1a95cd003dc59f0e983d7740b15f0516b073b2a6daf4030c433975",
   "docs/diagrams/lifecycle.png": "be9eb5a79e731eadc7d6534e2092bb8aeeb2697fc747bb1f8fb9b32a3adcf34c",
-  "docs/diagrams/modules.png": "5d1f33e003a57eeaf3a7a41bdb49a9be8bd8b020de4ada48a38ab5879cd24294",
+  "docs/diagrams/modules.png": "3848373fa072e326f80d5182ed4b1cfa0d2dc927fce2891989f3c73a04ba81b6",
   "docs/diagrams/statechart.png": "750401464a868e9e01e6ff8ae6467c266d586d50e5b1d3d26f78b840dca4c4e1",
   "lat.md/diagrams.md": "601ced17b16394a38cee47a6c42188124dda4c9f29ccc2e23dd483fa63694a9e",
-  "lat.md/lat.md": "811f86d7a2c2ec2d9a6ebac47a32fd91f4c79db8fb558ed48c8827c4f21cd50a",
-  "lat.md/operation.md": "82223d2fbd58b5878b70bd7f20ae0e7f34c077e77f5d865231a10327fc8648ed",
+  "lat.md/lat.md": "f0d4030fcafed328f48ebe83d8d0db01ff96e05b13d7f73a2df4799e0076d015",
+  "lat.md/operation.md": "8b0ca08058141164a0ec70e2271cf75831297640fa7b0da6b163ebfab9ecf7ac",
   "src/scholar_alerts/cli.py": "f6c2a91dbfb41df3bd861b75db00c51c9efd63660f5d4f0a9341e457278ca43c",
   "src/scholar_alerts/identity.py": "ff8c3e2565635b53932eeb7cf7be26b04dab1b2eed327cc3e99180cf99249051",
   "src/scholar_alerts/parser.py": "93e22f0f370ddb636f2018269c4971609d25a1fdb57c84b1518a04fd5239ef4b",
+  "src/scholar_alerts/repair.py": "bfc5a688c89a02328974b0811141d85eac5839e84089391dfbe001542d0ed7dc",
   "src/scholar_alerts/store.py": "dcca74f4b98a2451ba003ca23e0456c86239b43d0b929fc0263a420666bb20f3",
   "tests/test_store.py": "6ef1cf3503dd1eb2a5583f3bd35689d045bd641005b17a1282ffc2e927cb1f50"
 }
